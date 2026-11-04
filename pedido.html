@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Pedir Combustível — GALP</title>
+<link rel="stylesheet" href="css/pedido.css"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<header class="pd-header">
+  <div class="pd-inner">
+    <div class="pd-brand-text">⛽ GALP QUELIMANE</div>
+    <a href="index.html" class="pd-voltar">← Voltar</a>
+  </div>
+</header>
+
+<main class="pd-main">
+  <div class="pd-titulo">
+    <h1>Escolha o Combustível e a Estação</h1>
+    <p>O stock é atualizado em tempo real.</p>
+  </div>
+
+  <!-- PASSO 1: COMBUSTÍVEL -->
+  <section class="pd-section">
+    <h2><span class="step">1</span> O que vai abastecer?</h2>
+    <div class="pd-menu-grid" id="produtosList"></div>
+  </section>
+
+  <!-- PASSO 2: ESTAÇÃO -->
+  <section class="pd-section" id="sectionEstacoes" style="display:none;">
+    <h2><span class="step">2</span> Onde quer retirar?</h2>
+    <div class="pd-estacoes-grid" id="estacoesList"></div>
+  </section>
+
+  <!-- PASSO 3: QUANTIDADE -->
+  <section class="pd-section" id="sectionQtd" style="display:none;">
+    <h2><span class="step">3</span> Quantidade</h2>
+    
+    <div class="pd-field">
+      <label>Escolha os litros (Máx. 500L por pedido)</label>
+      <div class="pd-qty-control">
+        <button class="pd-qty-btn" onclick="alterarQtd(-10)">-10</button>
+        <input type="number" id="inputQtd" value="10" min="1" max="500" oninput="validarBotaoFinal()"/>
+        <button class="pd-qty-btn" onclick="alterarQtd(10)">+10</button>
+      </div>
+    </div>
+
+    <div class="pd-field">
+      <label>Seus dados</label>
+      <input type="text" id="inputNome" placeholder="Seu nome completo" style="margin-bottom:10px;"/>
+      <input type="tel" id="inputTelefone" placeholder="Seu WhatsApp (ex: 84XXXXXXX)" oninput="validarBotaoFinal()"/>
+    </div>
+
+    <button class="pd-btn-final" id="btnConfirmar" onclick="enviarPedido()" disabled>CONFIRMAR PEDIDO</button>
+  </section>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/pedido.js"></script>
+</body>
+</html>

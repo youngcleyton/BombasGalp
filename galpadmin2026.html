@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Painel GALP</title>
+<link rel="stylesheet" href="css/admin.css"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<header class="admin-header">
+  <div class="brand">⛽ GALP QUELIMANE · ADMIN</div>
+  <button onclick="logout()" class="btn-sair">Sair</button>
+</header>
+
+<main class="admin-content">
+  
+  <!-- STOCK DOS TANQUES -->
+  <h2 class="section-title">Controlo de Tanques</h2>
+  <div class="stock-grid" id="stockContainer"></div>
+
+  <!-- PEDIDOS PENDENTES -->
+  <h2 class="section-title">Pedidos Pendentes</h2>
+  <div id="pedidosContainer" class="pedidos-list"></div>
+
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

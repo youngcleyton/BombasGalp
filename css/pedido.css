@@ -1,0 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rajdhani:wght@700&display=swap');
+
+:root {
+  --laranja: #FF6600;
+  --dourado: #FFB800;
+  --escuro: #1A0E05;
+  --fundo: #F8F9FA;
+  --card: #FFFFFF;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+body { background: var(--fundo); color: #333; padding-bottom: 50px; }
+
+/* HEADER */
+.pd-header { background: var(--card); padding: 15px 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border-bottom: 2px solid var(--laranja); }
+.pd-inner { max-width: 800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+.pd-brand-text { font-family: 'Rajdhani'; font-size: 22px; font-weight: 800; color: var(--escuro); }
+.pd-voltar { font-size: 14px; font-weight: 600; color: #777; text-decoration: none; }
+
+.pd-main { max-width: 600px; margin: 0 auto; padding: 20px; }
+.pd-titulo h1 { font-family: 'Rajdhani'; font-size: 26px; color: var(--escuro); margin-bottom: 5px; }
+.pd-titulo p { color: #777; font-size: 14px; margin-bottom: 25px; }
+
+.pd-section { background: var(--card); border-radius: 16px; padding: 25px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); border: 1px solid rgba(255,102,0,0.1); }
+.pd-section h2 { font-family: 'Rajdhani'; font-size: 20px; margin-bottom: 20px; color: var(--escuro); display: flex; align-items: center; gap: 10px; }
+.step { background: var(--laranja); color: white; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; justify-content: center; align-items: center; font-size: 14px; }
+
+/* PRODUTOS */
+.pd-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.pd-item { border: 2px solid #eee; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: 0.2s; }
+.pd-item:hover, .pd-item.selected { border-color: var(--laranja); background: #FFF9F5; }
+.pd-item b { display: block; font-size: 16px; color: var(--escuro); margin-bottom: 5px; }
+.pd-item span { color: var(--laranja); font-weight: 700; }
+
+/* ESTAÇÕES */
+.pd-estacoes-grid { display: flex; flex-direction: column; gap: 10px; }
+.pd-estacao { border: 2px solid #eee; border-radius: 12px; padding: 15px; cursor: pointer; transition: 0.2s; }
+.pd-estacao.selected { border-color: var(--laranja); background: #FFF9F5; }
+.pd-estacao b { font-size: 16px; color: var(--escuro); display: block; }
+.pd-estacao span { font-size: 13px; color: #777; }
+.pd-estacao.alerta { border-color: #FFA000; background: #FFF3E0; }
+.pd-estacao.esgotado { border-color: #E63946; background: #FFEBEB; opacity: 0.6; cursor: not-allowed; }
+.pd-estacao-status { float: right; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 20px; }
+.pd-estacao-status.ok { background: #E8F5E9; color: #2E7D32; }
+.pd-estacao-status.alerta { background: #FFF3E0; color: #E65100; }
+.pd-estacao-status.esgotado { background: #FFEBEB; color: #C62828; }
+
+/* INPUTS E BOTÃO */
+.pd-field { margin-bottom: 20px; }
+.pd-field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #555; }
+.pd-field input { width: 100%; padding: 15px; border: 2px solid #eee; border-radius: 12px; font-size: 16px; outline: none; }
+.pd-field input:focus { border-color: var(--laranja); }
+
+.pd-qty-control { display: flex; align-items: center; gap: 10px; }
+.pd-qty-control input { text-align: center; font-weight: 700; }
+.pd-qty-btn { background: var(--escuro); color: white; border: none; padding: 15px 20px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+
+.pd-btn-final { width: 100%; background: var(--laranja); color: white; border: none; padding: 20px; border-radius: 16px; font-size: 16px; font-weight: 800; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 15px rgba(255, 102, 0, 0.3); }
+.pd-btn-final:disabled { background: #ccc; box-shadow: none; cursor: not-allowed; }
