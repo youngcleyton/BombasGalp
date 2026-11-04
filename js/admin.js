@@ -18,7 +18,7 @@ function carregarTudo() {
 }
 
 // ==========================================
-// 1. GESTÃO DE TANQUES
+// 1. STOCK
 // ==========================================
 async function carregarStock() {
   const { data } = await supabaseClient.from('stock_estacoes').select('*').order('id');
@@ -28,14 +28,12 @@ async function carregarStock() {
     const porcentagem = (e.stock_atual / e.capacidade_total) * 100;
     let cor = '#2A9D8F'; let classe = '';
     
-    // Alerta aos 20L conforme pediste
     if(e.stock_atual === 0) { cor = '#E30613'; classe = 'esgotado'; }
     else if(e.stock_atual <= 20) { cor = '#FF9800'; classe = 'alerta'; }
 
     return `
       <div class="stock-card ${classe}">
         <h3>⛽ ${e.nome}</h3>
-        
         <div>
           <div class="stock-text" style="margin-bottom:5px;">
             <span>${e.stock_atual.toLocaleString('pt-PT')} L</span>
@@ -43,8 +41,6 @@ async function carregarStock() {
           </div>
           <div class="barra-bg"><div class="barra-fill" style="width: ${porcentagem}%; background: ${cor};"></div></div>
         </div>
-        
-        <!-- ÁREA DE REPOSIÇÃO CORRIGIDA -->
         <div class="repor-area">
           <input type="number" id="rep_${e.id}" placeholder="Litros a adicionar..."/>
           <button class="btn-repor" onclick="reporStock('${e.id}')">Repor</button>
@@ -54,28 +50,16 @@ async function carregarStock() {
   }).join('');
 }
 
-// FUNÇÃO PARA REPOR O STOCK E REATIVAR A BOMBA
 async function reporStock(estacaoId) {
   const qtdAdicionar = Number($(`#rep_${estacaoId}`).value);
-  
-  if(qtdAdicionar <= 0 || isNaN(qtdAdicionar)) {
-    alert("Por favor, insira uma quantidade válida.");
-    return;
-  }
+  if(qtdAdicionar <= 0 || isNaN(qtdAdicionar)) { alert("Insira uma quantidade válida."); return; }
 
-  // Buscar o stock atual
   const { data } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
-  
   if(data) {
     const novoStock = data.stock_atual + qtdAdicionar;
-    
-    // Atualizar no banco de dados
-    await supabaseClient.from('stock_estacoes').update({ 
-      stock_atual: novoStock 
-    }).eq('id', estacaoId);
-    
-    alert(`✅ Tanque reabastecido com sucesso! Novo stock: ${novoStock.toLocaleString('pt-PT')} L.`);
-    carregarStock(); // Atualiza a tela
+    await supabaseClient.from('stock_estacoes').update({ stock_atual: novoStock }).eq('id', estacaoId);
+    alert(`✅ Tanque reabastecido! Novo stock: ${novoStock.toLocaleString('pt-PT')} L.`);
+    carregarStock();
   }
 }
 
@@ -106,15 +90,15 @@ async function carregarPedidosPendentes() {
         <strong>Total:</strong> ${p.total} MT
       </div>
       <div class="p-actions">
-        <button class="btn-confirmar" onclick="confirmarEntrega(${p.id}, '${p.estacao_id}', ${p.quantidade})">✅ Confirmar</button>
-        <button class="btn-cancelar" onclick="cancelarPedido(${p.id})">❌ Cancelar</button>
+        <button class="btn-confirmar" onclick="confirmarEntrega(${p.id})">✅ Confirmar</button>
+        <button class="btn-cancelar" onclick="cancelarPedido(${p.id}, '${p.estacao_id}', ${p.quantidade})">❌ Cancelar</button>
       </div>
     </div>
   `).join('');
 }
 
 // ==========================================
-// 3. HISTÓRICO (PLANILHA)
+// 3. HISTÓRICO
 // ==========================================
 let historicoDados = []; 
 
@@ -148,26 +132,30 @@ async function carregarHistorico() {
 }
 
 // ==========================================
-// 4. AÇÕES (CONFIRMAR / CANCELAR)
+// 4. AÇÕES
 // ==========================================
-async function confirmarEntrega(id, estacaoId, qtd) {
-  if(!confirm(`Confirmar entrega de ${qtd}L? O stock será reduzido.`)) return;
-
+// CONFIRMAR: Apenas muda o estado. (O stock já foi descontado no checkout).
+async function confirmarEntrega(id) {
+  if(!confirm('Confirmar a entrega deste pedido?')) return;
   await supabaseClient.from('pedidos_galp').update({ status: 'ENTREGUE' }).eq('id', id);
-
-  const { data: est } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
-  if(est) {
-    const novoStock = Math.max(0, est.stock_atual - qtd);
-    await supabaseClient.from('stock_estacoes').update({ stock_atual: novoStock }).eq('id', estacaoId);
-    if(novoStock === 0) alert("⚠️ A estação esgotou e foi desativada automaticamente.");
-  }
-
   carregarTudo();
 }
 
-async function cancelarPedido(id) {
-  if(!confirm("Tem a certeza que deseja cancelar este pedido?")) return;
+// CANCELAR: Apaga o pedido e DEVOLVE os litros ao tanque.
+async function cancelarPedido(id, estacaoId, qtd) {
+  if(!confirm(`Cancelar pedido? Os ${qtd}L serão devolvidos ao tanque.`)) return;
+  
+  // 1. Devolver ao Stock
+  const { data: est } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
+  if (est) {
+    const stockDevolvido = est.stock_atual + qtd;
+    await supabaseClient.from('stock_estacoes').update({ stock_atual: stockDevolvido }).eq('id', estacaoId);
+  }
+
+  // 2. Marcar como cancelado
   await supabaseClient.from('pedidos_galp').update({ status: 'CANCELADO' }).eq('id', id);
+  
+  alert(`✅ Pedido cancelado. ${qtd}L devolvidos à estação.`);
   carregarTudo();
 }
 
