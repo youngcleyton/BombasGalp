@@ -1,6 +1,5 @@
 /* ============================================================
    GALP QUELIMANE — APP PRINCIPAL (index.html)
-   Só UI — sem Supabase (só usado em pedido.js e admin.js)
    ============================================================ */
 
 const Store = {
@@ -14,61 +13,60 @@ function getConfig(){ return Store.get('galp_config', CONFIG); }
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
-/* ============ NAVBAR MOBILE ============ */
+let supabaseClient = null;
+try{
+  if(window.supabase && CONFIG.supabase && CONFIG.supabase.url.includes('supabase.co')){
+    supabaseClient = window.supabase.createClient(CONFIG.supabase.url, CONFIG.supabase.key);
+  }
+}catch(err){ console.error('❌', err); }
+
+/* NAVBAR MOBILE */
 const hamburger = $('#hamburger');
 const navLinks = $('#navLinks');
-
-
-function abrirMenu(){
-  navLinks?.classList.add('open');
-  hamburger?.classList.add('active');   // ← esta linha é essencial
-  document.querySelector('.nav-overlay')?.classList.add('active');
-  document.body.style.overflow = 'hidden';
-}
-
 function fecharMenu(){
   navLinks?.classList.remove('open');
-  hamburger?.classList.remove('active'); // ← esta também
+  hamburger?.classList.remove('active');
   document.querySelector('.nav-overlay')?.classList.remove('active');
   document.body.style.overflow = '';
 }
-
+function abrirMenu(){
+  navLinks?.classList.add('open');
+  hamburger?.classList.add('active');
+  document.querySelector('.nav-overlay')?.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
 hamburger?.addEventListener('click', () => {
   if(navLinks.classList.contains('open')) fecharMenu();
   else abrirMenu();
 });
-/* ============ CARDS COMBUSTÍVEIS ============ */
-function renderFuelCards(){
+navLinks?.querySelectorAll('a').forEach(a => a.addEventListener('click', fecharMenu));
+document.querySelector('.nav-overlay')?.addEventListener('click', fecharMenu);
+
+/* RENDER: FUEL CARDS */
+async function renderFuelCards(){
   const grid = $('#fuelGrid');
   if(!grid) return;
+  
   const produtos = getProdutos();
 
-  grid.innerHTML = produtos.map(p => `
-    <div class="fuel-card ${p.disponivel ? '' : 'unavailable'}" data-id="${p.id}">
-      <div class="fc-head">
-        <div class="fc-icon">${p.icon || '⛽'}</div>
-        <span class="status ${p.disponivel ? 'ok' : 'off'}">
-          ● ${p.disponivel ? 'DISPONÍVEL' : 'INDISPONÍVEL'}
-        </span>
+  grid.innerHTML = produtos.map(p => {
+    const unidadeTxt = p.unidade?.split('/')?.[1] || 'L';
+    return `
+      <div class="fuel-card" data-id="${p.id}">
+        <div class="fc-head">
+          <div class="fc-icon">${p.icon || '⛽'}</div>
+          <span class="status ok">● VER PREÇOS</span>
+        </div>
+        <div class="fc-name">${p.nome}</div>
+        <div class="fc-desc">${p.desc || ''}</div>
+        <div class="fc-price">${p.preco} MT <small>/${unidadeTxt}</small></div>
+        <a href="pedido.html?produto=${p.id}" class="btn btn-primary fc-btn">PEDIR AGORA</a>
       </div>
-      <div class="fc-name">${p.nome}</div>
-      <div class="fc-desc">${p.desc || ''}</div>
-      <div class="fc-price">${p.preco} MT <small>/${p.unidade?.split('/')?.[1] || 'L'}</small></div>
-      <button class="btn btn-primary fc-btn" ${p.disponivel ? '' : 'disabled'}>
-        ${p.disponivel ? 'PEDIR AGORA' : 'INDISPONÍVEL'}
-      </button>
-    </div>
-  `).join('');
-
-  grid.querySelectorAll('.fuel-card:not(.unavailable) .fc-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
-      const id = e.target.closest('.fuel-card').dataset.id;
-      window.location.href = `pedido.html?produto=${id}`;
-    });
-  });
+    `;
+  }).join('');
 }
 
-/* ============ GALERIA ============ */
+/* GALERIA */
 const galeriaItems = [
   { cat:'estacao', emoji:'🏢', label:'Estação principal' },
   { cat:'estacao', emoji:'⛽', label:'Área de bombas' },
@@ -129,7 +127,6 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape') $('#lightbox')?.classList.remove('active');
 });
 
-/* ============ SCROLL REVEAL ============ */
 function setupReveal(){
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => {
@@ -139,7 +136,6 @@ function setupReveal(){
   $$('.fade-up, .step-card').forEach(el => { el.classList.add('fade-up'); io.observe(el); });
 }
 
-/* ============ CONFIG NA UI ============ */
 function aplicarConfig(){
   const cfg = getConfig();
   if($('#locEndereco')) $('#locEndereco').textContent = cfg.empresa?.endereco || '';
@@ -154,7 +150,6 @@ function aplicarConfig(){
   if($('#year')) $('#year').textContent = new Date().getFullYear();
 }
 
-/* ============ INIT ============ */
 document.addEventListener('DOMContentLoaded', () => {
   aplicarConfig();
   renderFuelCards();

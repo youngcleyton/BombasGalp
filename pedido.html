@@ -2,7 +2,6 @@
 <html lang="pt">
 <head>
 <meta charset="UTF-8"/>
-<<<<<<< HEAD
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>Pedir Combustível — GALP</title>
 <link rel="stylesheet" href="css/pedido.css"/>
@@ -13,167 +12,61 @@
 <header class="pd-header">
   <div class="pd-inner">
     <div class="pd-brand-text">⛽ GALP QUELIMANE</div>
-=======
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
-<title>Pedir Combustível — GALP Quelimane</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/pedido.css"/>
-</head>
-<body>
-
-<!-- ============ HEADER MINIMALISTA ============ -->
-<header class="pd-header">
-  <div class="pd-inner">
-    <a href="index.html" class="pd-brand">
-      <div class="pd-logo">
-        <svg viewBox="0 0 40 40">
-          <defs>
-            <linearGradient id="flameGradPed" x1="0" y1="1" x2="0" y2="0">
-              <stop offset="0%" stop-color="#E30613"/>
-              <stop offset="60%" stop-color="#FF7A00"/>
-              <stop offset="100%" stop-color="#FFD200"/>
-            </linearGradient>
-          </defs>
-          <path d="M20 3 C 24 12, 32 16, 32 24 A 12 12 0 0 1 8 24 C 8 17, 15 12, 20 3 Z" fill="url(#flameGradPed)"/>
-          <path d="M20 14 C 22 18, 26 21, 26 25 A 6 6 0 0 1 14 25 C 14 21, 18 18, 20 14 Z" fill="#FFF9E0" opacity=".85"/>
-        </svg>
-      </div>
-      <div class="pd-brand-text">
-        <b>GALP <span>QUELIMANE</span></b>
-        <small>PEDIR COMBUSTÍVEL</small>
-      </div>
-    </a>
-
->>>>>>> b3618cf7495e54b1140646363d09619b1f47ba7b
     <a href="index.html" class="pd-voltar">← Voltar</a>
   </div>
 </header>
 
-<<<<<<< HEAD
 <main class="pd-main">
   <div class="pd-titulo">
-    <h1>Escolha o Combustível e a Estação</h1>
-    <p>O stock é atualizado em tempo real.</p>
+    <h1>Fazer Pedido</h1>
+    <p>Limite máximo de 20L por pedido.</p>
   </div>
 
-  <!-- PASSO 1: COMBUSTÍVEL -->
   <section class="pd-section">
     <h2><span class="step">1</span> O que vai abastecer?</h2>
     <div class="pd-menu-grid" id="produtosList"></div>
   </section>
 
-  <!-- PASSO 2: ESTAÇÃO -->
   <section class="pd-section" id="sectionEstacoes" style="display:none;">
     <h2><span class="step">2</span> Onde quer retirar?</h2>
     <div class="pd-estacoes-grid" id="estacoesList"></div>
   </section>
 
-  <!-- PASSO 3: QUANTIDADE -->
   <section class="pd-section" id="sectionQtd" style="display:none;">
     <h2><span class="step">3</span> Quantidade</h2>
     
     <div class="pd-field">
-      <label>Escolha os litros (Máx. 500L por pedido)</label>
+      <label>Escolha os litros (Máx. 20L)</label>
       <div class="pd-qty-control">
-        <button class="pd-qty-btn" onclick="alterarQtd(-10)">-10</button>
-        <input type="number" id="inputQtd" value="10" min="1" max="500" oninput="validarBotaoFinal()"/>
-        <button class="pd-qty-btn" onclick="alterarQtd(10)">+10</button>
+        <button class="pd-qty-btn" onclick="alterarQtd(-1)">−</button>
+        <input type="number" id="inputQtd" value="5" min="1" max="20" oninput="calcularTotal()"/>
+        <button class="pd-qty-btn" onclick="alterarQtd(1)">+</button>
+      </div>
+      
+      <!-- Botões rápidos -->
+      <div style="display:flex; gap:10px; margin-top:15px;">
+        <button class="btn-quick" onclick="setQtd(5)">5L</button>
+        <button class="btn-quick" onclick="setQtd(10)">10L</button>
+        <button class="btn-quick" onclick="setQtd(15)">15L</button>
+        <button class="btn-quick" onclick="setQtd(20)">20L</button>
       </div>
     </div>
 
     <div class="pd-field">
       <label>Seus dados</label>
-      <input type="text" id="inputNome" placeholder="Seu nome completo" style="margin-bottom:10px;"/>
-      <input type="tel" id="inputTelefone" placeholder="Seu WhatsApp (ex: 84XXXXXXX)" oninput="validarBotaoFinal()"/>
+      <input type="text" id="inputNome" placeholder="Seu nome completo" style="margin-bottom:10px;" oninput="calcularTotal()"/>
+      <input type="tel" id="inputTelefone" placeholder="Seu WhatsApp (ex: 84XXXXXXX)" oninput="calcularTotal()"/>
     </div>
-
-    <button class="pd-btn-final" id="btnConfirmar" onclick="enviarPedido()" disabled>CONFIRMAR PEDIDO</button>
-  </section>
-</main>
-
-=======
-<!-- ============ BARRA DE PROGRESSO ============ -->
-<div class="pd-progress">
-  <div class="pd-progress-step active">
-    <span>1</span>
-    <small>Combustível</small>
-  </div>
-  <div class="pd-progress-line"></div>
-  <div class="pd-progress-step">
-    <span>2</span>
-    <small>Confirmar</small>
-  </div>
-  <div class="pd-progress-line"></div>
-  <div class="pd-progress-step">
-    <span>3</span>
-    <small>WhatsApp</small>
-  </div>
-</div>
-
-<!-- ============ MAIN ============ -->
-<main class="pd-main">
-
-  <div class="pd-titulo">
-    <h1>O que vai pedir?</h1>
-    <p>Escolha o combustível, a quantidade e a estação GALP.</p>
-  </div>
-
-  <!-- PASSO 1: ESCOLHER COMBUSTÍVEL -->
-  <section class="pd-section">
-    <h2><span class="pd-step">1</span> Escolha o combustível</h2>
-    <div class="pd-produtos" id="pdProdutos"></div>
-  </section>
-
-  <!-- PASSO 2: QUANTIDADE -->
-  <section class="pd-section" id="pdSectionQty" hidden>
-    <h2><span class="pd-step">2</span> Quantidade</h2>
-
-    <div class="pd-produto-info">
-      <span class="pd-produto-icon" id="pdIcon">⛽</span>
-      <div>
-        <b id="pdNome">Gasolina</b>
-        <small id="pdPreco">98 MT/L</small>
-      </div>
-    </div>
-
-    <div class="pd-qty">
-      <button class="pd-qty-btn" data-qty="-1">−</button>
-      <input type="number" id="pdQtyInput" value="1" min="1"/>
-      <span class="pd-qty-unit" id="pdQtyUnit">L</span>
-      <button class="pd-qty-btn" data-qty="1">+</button>
-    </div>
-    <div class="pd-quick" id="pdQuick"></div>
 
     <div class="pd-total-box">
-      <span>SUBTOTAL</span>
-      <b id="pdTotal">98 MT</b>
+      <span>TOTAL</span>
+      <b id="txtTotal">0 MT</b>
     </div>
-    <small class="pd-hint" id="pdHint">98 MT × 1 L</small>
-  </section>
 
-  <!-- PASSO 3: ESCOLHER ESTAÇÃO GALP -->
-  <section class="pd-section" id="pdSectionEstacao" hidden>
-    <h2><span class="pd-step">3</span> Escolha a estação GALP</h2>
-    <p style="font-size:13px;color:#98A2B3;margin-bottom:14px">
-      Selecione em qual posto quer retirar o combustível.
-    </p>
-    <div class="pd-estacoes" id="pdEstacoes"></div>
+    <button class="pd-btn-final" id="btnConfirmar" onclick="enviarPedido()" disabled>CONTINUAR PARA RESUMO</button>
   </section>
-
 </main>
 
-<!-- ============ BOTÃO CONTINUAR (fixo em baixo) ============ -->
-<div class="pd-continuar-wrap">
-  <button class="pd-btn-continuar" id="pdBtnContinuar" disabled>
-    Escolha o combustível
-  </button>
-</div>
-
-<!-- ============ SCRIPTS ============ -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
->>>>>>> b3618cf7495e54b1140646363d09619b1f47ba7b
 <script src="js/config.js"></script>
 <script src="js/pedido.js"></script>
 </body>

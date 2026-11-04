@@ -2,27 +2,86 @@
 <html lang="pt">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Painel GALP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Painel Admin — GALP Quelimane</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rajdhani:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/admin.css"/>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
 
 <header class="admin-header">
-  <div class="brand">⛽ GALP QUELIMANE · ADMIN</div>
-  <button onclick="logout()" class="btn-sair">Sair</button>
+  <div class="brand-mini">⛽ GALP QUELIMANE · ADMIN</div>
+  <div class="header-actions">
+    <button id="resetBtn" class="btn-top" style="background:rgba(255,210,0,.15); color:#FFD200;">🔄 Recarregar</button>
+    <button onclick="logout()" class="btn-top" style="background:#E30613;">Sair</button>
+  </div>
 </header>
+
+<div class="welcome-banner">
+  <span>👋</span>
+  <div>
+    <b>Bem-vindo ao Painel</b>
+    <small id="welcomeDate"></small>
+  </div>
+</div>
 
 <main class="admin-content">
   
-  <!-- STOCK DOS TANQUES -->
-  <h2 class="section-title">Controlo de Tanques</h2>
-  <div class="stock-grid" id="stockContainer"></div>
+  <!-- 1. GESTÃO DE TANQUES (O QUE TU PEDISTE) -->
+  <section class="panel">
+    <h2>⛽ Gestão de Tanques (Stock)</h2>
+    <p class="hint">Reponha o combustível quando o camião chegar. Isso reativa a bomba automaticamente.</p>
+    <div class="stock-grid" id="stockContainer"></div>
+  </section>
 
-  <!-- PEDIDOS PENDENTES -->
-  <h2 class="section-title">Pedidos Pendentes</h2>
-  <div id="pedidosContainer" class="pedidos-list"></div>
+  <!-- 2. PEDIDOS PENDENTES -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>⏳ Pedidos Pendentes</h2>
+      <span class="count-badge" id="pendentesCount">0</span>
+    </div>
+    <div id="pedidosContainer" class="pedidos-list">
+      <p class="empty">A carregar...</p>
+    </div>
+  </section>
+
+  <!-- 3. EXTRATO (PLANILHA) -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>📊 Extrato de Pedidos</h2>
+      <div style="display:flex; gap:10px;">
+        <button id="btnImprimir" class="btn-top" style="background:#457B9D;">🖨️ Imprimir PDF</button>
+        <button id="btnFecharDia" class="btn-top" style="background:#FF9800; color:#000;">📅 Fechar o Dia</button>
+      </div>
+    </div>
+    
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Data</th>
+            <th>Cliente</th>
+            <th>Combustível</th>
+            <th>Qtd</th>
+            <th>Estação</th>
+            <th>Total</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaHistorico">
+          <tr><td colspan="8" class="empty">Sem registos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tabela-total-rodape">
+      <span>TOTAL DO DIA:</span>
+      <b id="totalGeral">0 MT</b>
+    </div>
+  </section>
 
 </main>
 
