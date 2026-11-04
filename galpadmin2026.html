@@ -12,11 +12,18 @@
 </head>
 <body>
 
+<!-- ⚠️ PROTEÇÃO DE ACESSO: Se não tiver login, volta para a tela de login -->
+<script>
+  if(localStorage.getItem('galp_auth') !== 'ok') {
+    window.location.replace('login.html');
+  }
+</script>
+
 <header class="admin-header">
   <div class="brand-mini">⛽ GALP QUELIMANE · ADMIN</div>
   <div class="header-actions">
     <button id="resetBtn" class="btn-top" style="background:rgba(255,210,0,.15); color:#FFD200;">🔄 Recarregar</button>
-    <button onclick="logout()" class="btn-top" style="background:#E30613;">Sair</button>
+    <button id="logoutBtn" class="btn-top" style="background:#E30613;">Sair</button>
   </div>
 </header>
 
@@ -30,7 +37,7 @@
 
 <main class="admin-content">
   
-  <!-- 1. GESTÃO DE TANQUES (O QUE TU PEDISTE) -->
+  <!-- 1. GESTÃO DE TANQUES -->
   <section class="panel">
     <h2>⛽ Gestão de Tanques (Stock)</h2>
     <p class="hint">Reponha o combustível quando o camião chegar. Isso reativa a bomba automaticamente.</p>
@@ -48,7 +55,7 @@
     </div>
   </section>
 
-  <!-- 3. EXTRATO (PLANILHA) -->
+  <!-- 3. EXTRATO -->
   <section class="panel">
     <div class="panel-head">
       <h2>📊 Extrato de Pedidos</h2>

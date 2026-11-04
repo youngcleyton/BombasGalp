@@ -1,6 +1,12 @@
 const $ = s => document.querySelector(s);
 const supabaseClient = window.supabase.createClient(CONFIG.supabase.url, CONFIG.supabase.key);
 
+// Botão Sair
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('galp_auth');
+  window.location.replace('login.html');
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   const d = new Date();
   $('#welcomeDate').textContent = d.toLocaleDateString('pt-PT', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
@@ -8,8 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
   carregarTudo();
   setInterval(carregarTudo, 30000);
 });
-
-function logout() { window.location.href = 'index.html'; }
 
 function carregarTudo() {
   carregarStock();
@@ -134,25 +138,21 @@ async function carregarHistorico() {
 // ==========================================
 // 4. AÇÕES
 // ==========================================
-// CONFIRMAR: Apenas muda o estado. (O stock já foi descontado no checkout).
 async function confirmarEntrega(id) {
   if(!confirm('Confirmar a entrega deste pedido?')) return;
   await supabaseClient.from('pedidos_galp').update({ status: 'ENTREGUE' }).eq('id', id);
   carregarTudo();
 }
 
-// CANCELAR: Apaga o pedido e DEVOLVE os litros ao tanque.
 async function cancelarPedido(id, estacaoId, qtd) {
   if(!confirm(`Cancelar pedido? Os ${qtd}L serão devolvidos ao tanque.`)) return;
   
-  // 1. Devolver ao Stock
   const { data: est } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
   if (est) {
     const stockDevolvido = est.stock_atual + qtd;
     await supabaseClient.from('stock_estacoes').update({ stock_atual: stockDevolvido }).eq('id', estacaoId);
   }
 
-  // 2. Marcar como cancelado
   await supabaseClient.from('pedidos_galp').update({ status: 'CANCELADO' }).eq('id', id);
   
   alert(`✅ Pedido cancelado. ${qtd}L devolvidos à estação.`);

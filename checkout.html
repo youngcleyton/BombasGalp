@@ -3,37 +3,88 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Confirmar Pedido — GALP</title>
+<title>Pagamento — GALP</title>
 <link rel="stylesheet" href="css/pedido.css"/>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+
 <header class="pd-header">
   <div class="pd-inner">
-    <div class="pd-brand-text">⛽ RESUMO DO PEDIDO</div>
+    <div class="pd-brand-text">⛽ PAGAMENTO</div>
     <a href="pedido.html" class="pd-voltar">← Voltar</a>
   </div>
 </header>
 
-<main class="pd-main">
+<main class="pd-main" id="telaCheckout">
   <section class="pd-section">
-    <h2>Confirme os seus dados</h2>
-    
+    <h2>Resumo do Pedido</h2>
     <div style="background:rgba(255,255,255,0.05); padding:20px; border-radius:12px; margin-bottom:20px;">
       <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span style="color:#aaa;">Cliente:</span> <b id="resNome"></b></div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span style="color:#aaa;">Telefone:</span> <b id="resTelefone"></b></div>
       <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span style="color:#aaa;">Estação:</span> <b id="resEstacao"></b></div>
       <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span style="color:#aaa;">Combustível:</span> <b id="resProduto"></b></div>
       <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span style="color:#aaa;">Quantidade:</span> <b id="resQtd"></b></div>
       <hr style="border:0; border-top:1px solid #333; margin:15px 0;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span style="color:#aaa;">Subtotal:</span> <b id="resSub"></b></div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:15px;"><span style="color:#aaa;">Taxa de Serviço:</span> <b>30 MT</b></div>
       <div style="display:flex; justify-content:space-between; font-size:22px; font-family:'Rajdhani';"><span>TOTAL:</span> <b style="color:#FFB800;" id="resTotal"></b></div>
     </div>
+  </section>
 
-    <button class="pd-btn-final" id="btnEnviar" onclick="confirmarPedido()">ENVIAR PELO WHATSAPP</button>
+  <section class="pd-section">
+    <h2>Escolha o Método de Pagamento</h2>
+    <div class="pd-menu-grid" style="grid-template-columns: 1fr 1fr;">
+      <div class="pd-item" onclick="selecionarPagamento('mpesa', this)">
+        <span style="font-size:30px;">📱</span>
+        <b>M-Pesa</b>
+      </div>
+      <div class="pd-item" onclick="selecionarPagamento('emola', this)">
+        <span style="font-size:30px;">📱</span>
+        <b>e-Mola</b>
+      </div>
+    </div>
+
+    <div class="pd-field" id="campoNumero" style="display:none; margin-top:20px;">
+      <label>Número de Telefone (Pagamento)</label>
+      <input type="tel" id="inputTelPagamento" placeholder="Ex: 84XXXXXXX" oninput="validarPagamento()"/>
+    </div>
+
+    <button class="pd-btn-final" id="btnPagar" onclick="processarPagamento()" disabled style="margin-top:20px;">PAGAR AGORA</button>
   </section>
 </main>
+
+<!-- ECRÃ DE PROCESSAMENTO (Loading) -->
+<div id="telaProcessando" style="display:none; text-align:center; padding: 50px 20px;">
+  <div style="font-size:60px; animation: pulse 1.5s infinite;">⏳</div>
+  <h2 style="font-family:'Rajdhani'; font-size:24px; margin-top:20px;">A processar pagamento...</h2>
+  <p style="color:#aaa; margin-top:10px;">Introduza o seu PIN no telemóvel.</p>
+</div>
+
+<!-- ECRÃ DE SUCESSO (Comprovante) -->
+<div id="telaSucesso" style="display:none;">
+  <section class="pd-section" style="border: 2px solid #00C853; background: rgba(0, 200, 83, 0.05);">
+    <div style="text-align:center; margin-bottom:20px;">
+      <span style="font-size:60px;">✅</span>
+      <h2 style="color:#00C853; font-family:'Rajdhani'; font-size:28px;">Pagamento Confirmado!</h2>
+      <p style="color:#ccc;">Mostre este comprovante ao frentista.</p>
+    </div>
+
+    <div style="background:#000; padding:20px; border-radius:12px; border:1px dashed #444;">
+      <div style="text-align:center; font-size:12px; color:#aaa; text-transform:uppercase; letter-spacing:2px; margin-bottom:15px;">Comprovante Digital</div>
+      
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;"><span style="color:#888;">Código do Pedido:</span> <b id="recCodigo" style="color:#FFB800;"></b></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;"><span style="color:#888;">Cliente:</span> <b id="recCliente"></b></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;"><span style="color:#888;">Método:</span> <b id="recMetodo"></b></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;"><span style="color:#888;">Data:</span> <b id="recData"></b></div>
+      <hr style="border:0; border-top:1px solid #333; margin:10px 0;">
+      <div style="display:flex; justify-content:space-between; font-size:18px; margin-top:10px;"><span style="color:#888;">Valor Pago:</span> <b id="recValor" style="color:#00C853; font-family:'Rajdhani'; font-size:22px;"></b></div>
+    </div>
+
+    <button class="pd-btn-final" onclick="finalizarTudo()" style="margin-top:20px;">CONCLUIR</button>
+  </section>
+</div>
+
+<style>
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+</style>
 
 <script src="js/config.js"></script>
 <script src="js/checkout.js"></script>
