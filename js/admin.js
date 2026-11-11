@@ -1,203 +1,141 @@
 const $ = s => document.querySelector(s);
 const supabaseClient = window.supabase.createClient(CONFIG.supabase.url, CONFIG.supabase.key);
 
-// Botão Sair
-document.getElementById('logoutBtn').addEventListener('click', () => {
-  localStorage.removeItem('galp_auth');
-  window.location.replace('login.html');
-});
+let stocks = {};  // { gasolina: {...}, diesel: {...} }
+
+document.getElementById('logoutBtn')?.addEventListener('click', logout);
 
 document.addEventListener('DOMContentLoaded', () => {
   const d = new Date();
   $('#welcomeDate').textContent = d.toLocaleDateString('pt-PT', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   
-  carregarTudo();
-  setInterval(carregarTudo, 30000);
+  carregarStock();
+  carregarHistorico();
+
+  // ⚡ Tempo real: quando alguém altera o stock, atualiza a tela
+  supabaseClient.channel('stock_realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_combustiveis' }, () => {
+      carregarStock();
+    })
+    .subscribe();
+
+  // Atualiza o histórico a cada 30s (fallback)
+  setInterval(() => { carregarHistorico(); }, 30000);
 });
 
-function carregarTudo() {
-  carregarStock();
-  carregarPedidosPendentes();
-  carregarHistorico();
+function logout() {
+  localStorage.removeItem('galp_auth');
+  window.location.replace('login.html');
 }
 
 // ==========================================
-// 1. STOCK
-// ==========================================
+// 1. STOCKS INDEPENDENTES
+// ============================================================
 async function carregarStock() {
-  const { data } = await supabaseClient.from('stock_estacoes').select('*').order('id');
+  const { data } = await supabaseClient.from('stock_combustiveis').select('*').order('id');
   if(!data) return;
 
-  $('#stockContainer').innerHTML = data.map(e => {
-    const porcentagem = (e.stock_atual / e.capacidade_total) * 100;
-    let cor = '#2A9D8F'; let classe = '';
-    
-    if(e.stock_atual === 0) { cor = '#E30613'; classe = 'esgotado'; }
-    else if(e.stock_atual <= 20) { cor = '#FF9800'; classe = 'alerta'; }
+  stocks = {};
+  data.forEach(s => stocks[s.id] = s);
 
+  $('#stockContainer').innerHTML = data.map(s => {
+    const disponivel = s.aberto && s.litros_disponiveis > 0;
+    const cor = disponivel ? (s.litros_disponiveis <= 100 ? '#FF9800' : '#2A9D8F') : '#E30613';
+    const status = disponivel ? 'Aberto' : 'Fechado';
+    
     return `
-      <div class="stock-card ${classe}">
-        <h3>⛽ ${e.nome}</h3>
-        <div>
-          <div class="stock-text" style="margin-bottom:5px;">
-            <span>${e.stock_atual.toLocaleString('pt-PT')} L</span>
-            <span>${porcentagem.toFixed(1)}%</span>
-          </div>
-          <div class="barra-bg"><div class="barra-fill" style="width: ${porcentagem}%; background: ${cor};"></div></div>
+      <div class="stock-card" style="border-left: 5px solid ${cor};">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">⛽ ${s.nome}</h3>
+          <label class="switch">
+            <input type="checkbox" ${s.aberto ? 'checked' : ''} onchange="toggleCombustivel('${s.id}', this.checked)"/>
+            <span class="slider"></span>
+          </label>
         </div>
-        <div class="repor-area">
-          <input type="number" id="rep_${e.id}" placeholder="Litros a adicionar..."/>
-          <button class="btn-repor" onclick="reporStock('${e.id}')">Repor</button>
-        </div>
+        <p style="font-size:12px; color:#aaa; margin-bottom:5px;">${s.preco_litro} MT/L</p>
+        <h2 style="font-size:26px; color:${cor}; margin-bottom:5px;">${s.litros_disponiveis.toLocaleString('pt-PT')} L</h2>
+        <span style="font-size:11px; color:${cor}; font-weight:bold; letter-spacing:1px;">● ${status.toUpperCase()}</span>
       </div>
     `;
   }).join('');
 }
 
-async function reporStock(estacaoId) {
-  const qtdAdicionar = Number($(`#rep_${estacaoId}`).value);
-  if(qtdAdicionar <= 0 || isNaN(qtdAdicionar)) { alert("Insira uma quantidade válida."); return; }
+// A) ABRIR / FECHAR MANUALMENTE
+async function toggleCombustivel(comb, estado) {
+  await supabaseClient.rpc('toggle_combustivel', { comb: comb, estado: estado });
+  carregarStock();
+}
 
-  const { data } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
-  if(data) {
-    const novoStock = data.stock_atual + qtdAdicionar;
-    await supabaseClient.from('stock_estacoes').update({ stock_atual: novoStock }).eq('id', estacaoId);
-    alert(`✅ Tanque reabastecido! Novo stock: ${novoStock.toLocaleString('pt-PT')} L.`);
+// B) REGISTAR ENTRADA
+async function registarEntrada() {
+  const comb = $('#selEntradaComb').value;
+  const qtd = Number($('#inQtdEntrada').value);
+  if(!qtd || qtd <= 0) return alert("Insira uma quantidade válida.");
+
+  const { error } = await supabaseClient.rpc('registar_entrada', { comb: comb, qtd: qtd, resp: 'Admin' });
+  
+  if(error) alert("Erro: " + error.message);
+  else {
+    alert(`✅ Entrada de ${qtd}L de ${comb} registada!`);
+    $('#inQtdEntrada').value = '';
     carregarStock();
+    carregarHistorico();
   }
 }
 
-// ==========================================
-// 2. PEDIDOS PENDENTES
-// ==========================================
-async function carregarPedidosPendentes() {
-  const { data } = await supabaseClient.from('pedidos_galp').select('*').eq('status', 'PENDENTE').order('created_at', { ascending: false });
-  if(!data) return;
-
-  $('#pendentesCount').textContent = data.length;
-
-  if(data.length === 0) {
-    $('#pedidosContainer').innerHTML = '<p class="empty">Nenhum pedido pendente.</p>';
-    return;
-  }
-
-  $('#pedidosContainer').innerHTML = data.map(p => `
-    <div class="pedido-card">
-      <div class="p-header">
-        <span class="p-id">#${p.codigo_retirada}</span>
-        <span class="p-data">${new Date(p.created_at).toLocaleString('pt-PT')}</span>
-      </div>
-      <div class="p-dados">
-        <strong>Cliente:</strong> ${p.cliente} (${p.telefone})<br>
-        <strong>Pedido:</strong> ${p.quantidade}L de ${p.produto}<br>
-        <strong>Estação:</strong> ${p.estacao_nome}<br>
-        <strong>Total:</strong> ${p.total} MT
-      </div>
-      <div class="p-actions">
-        <button class="btn-confirmar" onclick="confirmarEntrega(${p.id})">✅ Confirmar</button>
-        <button class="btn-cancelar" onclick="cancelarPedido(${p.id}, '${p.estacao_id}', ${p.quantidade})">❌ Cancelar</button>
-      </div>
-    </div>
-  `).join('');
+// C) REGISTAR VENDA PRESENCIAL
+let litrosParaVender = 0;
+function calcularVenda() {
+  const comb = $('#selVendaComb').value;
+  const valor = Number($('#inValorVenda').value) || 0;
+  const preco = stocks[comb]?.preco_litro || 98;
+  
+  litrosParaVender = valor / preco;
+  $('#txtLitrosCalculados').textContent = `${litrosParaVender.toFixed(2)} L`;
 }
 
-// ==========================================
-// 3. HISTÓRICO
-// ==========================================
-let historicoDados = []; 
+async function registarVenda() {
+  const comb = $('#selVendaComb').value;
+  const valor = Number($('#inValorVenda').value);
+  if(!valor || valor <= 0) return alert("Insira um valor em MT.");
 
+  const { data, error } = await supabaseClient.rpc('registar_venda_presencial', { comb: comb, valor_mt: valor, resp: 'Frentista' });
+
+  if(error) alert("Erro: " + error.message);
+  else {
+    alert(`✅ Venda concluída! ${data.toFixed(2)}L de ${comb} descontados.`);
+    $('#inValorVenda').value = '';
+    $('#txtLitrosCalculados').textContent = '0 L';
+    carregarStock();
+    carregarHistorico();
+  }
+}
+
+// D) HISTÓRICO
 async function carregarHistorico() {
-  const { data } = await supabaseClient.from('pedidos_galp').select('*').in('status', ['ENTREGUE', 'CANCELADO']).order('created_at', { ascending: false });
+  const { data } = await supabaseClient.from('historico_movimentos').select('*').order('created_at', { ascending: false }).limit(30);
   if(!data) return;
-  
-  historicoDados = data;
 
-  if(data.length === 0) {
-    $('#tabelaHistorico').innerHTML = '<tr><td colspan="8" class="empty">Sem registos.</td></tr>';
-    $('#totalGeral').textContent = '0 MT';
-    return;
-  }
-
-  $('#tabelaHistorico').innerHTML = data.map(p => `
-    <tr>
-      <td><b>#${p.codigo_retirada}</b></td>
-      <td>${new Date(p.created_at).toLocaleDateString('pt-PT')}</td>
-      <td>${p.cliente}</td>
-      <td>${p.produto}</td>
-      <td>${p.quantidade}L</td>
-      <td>${p.estacao_nome}</td>
-      <td><b>${p.total} MT</b></td>
-      <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
-    </tr>
-  `).join('');
-
-  const total = data.filter(p => p.status === 'ENTREGUE').reduce((s, p) => s + p.total, 0);
-  $('#totalGeral').textContent = `${total.toLocaleString('pt-PT')} MT`;
+  $('#tabelaHistorico').innerHTML = data.map(h => {
+    const cor = h.tipo === 'ENTRADA' || h.tipo === 'CANCELAMENTO' ? '#00C853' : '#E30613';
+    return `
+      <tr>
+        <td>${new Date(h.created_at).toLocaleString('pt-PT')}</td>
+        <td style="text-transform:capitalize;">${h.combustivel}</td>
+        <td style="color:${cor}; font-weight:bold; font-size:11px;">${h.tipo}</td>
+        <td>${h.quantidade.toFixed(2)} L</td>
+        <td>${h.stock_anterior.toFixed(2)} L</td>
+        <td>${h.stock_posterior.toFixed(2)} L</td>
+        <td>${h.responsavel || '—'}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
-// ==========================================
-// 4. AÇÕES
-// ==========================================
-async function confirmarEntrega(id) {
-  if(!confirm('Confirmar a entrega deste pedido?')) return;
-  await supabaseClient.from('pedidos_galp').update({ status: 'ENTREGUE' }).eq('id', id);
-  carregarTudo();
-}
-
-async function cancelarPedido(id, estacaoId, qtd) {
-  if(!confirm(`Cancelar pedido? Os ${qtd}L serão devolvidos ao tanque.`)) return;
-  
-  const { data: est } = await supabaseClient.from('stock_estacoes').select('stock_atual').eq('id', estacaoId).single();
-  if (est) {
-    const stockDevolvido = est.stock_atual + qtd;
-    await supabaseClient.from('stock_estacoes').update({ stock_atual: stockDevolvido }).eq('id', estacaoId);
-  }
-
-  await supabaseClient.from('pedidos_galp').update({ status: 'CANCELADO' }).eq('id', id);
-  
-  alert(`✅ Pedido cancelado. ${qtd}L devolvidos à estação.`);
-  carregarTudo();
-}
-
-// ==========================================
-// 5. IMPRIMIR PDF
-// ==========================================
-$('#btnImprimir').addEventListener('click', () => {
-  if(historicoDados.length === 0) return alert('Sem dados para imprimir.');
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-
-  doc.setFillColor(26, 14, 5); doc.rect(0, 0, 297, 22, 'F');
-  doc.setFillColor(255, 102, 0); doc.triangle(0, 22, 35, 22, 0, 8, 'F');
-  doc.setTextColor(255,255,255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-  doc.text('GALP QUELIMANE - EXTRATO', 10, 10);
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal');
-  doc.text('Emitido: ' + new Date().toLocaleString('pt-PT'), 10, 16);
-
-  const linhas = historicoDados.map(p => [
-    '#' + p.codigo_retirada, new Date(p.created_at).toLocaleDateString('pt-PT'),
-    p.cliente, p.produto, p.quantidade + 'L', p.estacao_nome, p.total + ' MT', p.status
-  ]);
-
-  doc.autoTable({
-    startY: 30,
-    head: [['Código', 'Data', 'Cliente', 'Combustível', 'Qtd', 'Estação', 'Total', 'Estado']],
-    body: linhas,
-    theme: 'grid',
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [255, 102, 0] }
-  });
-
-  doc.save('Extrato_GALP.pdf');
-});
-
-// ==========================================
-// 6. FECHAR O DIA
-// ==========================================
-$('#btnFecharDia').addEventListener('click', async () => {
+// E) FECHAR O DIA
+$('#btnFecharDia')?.addEventListener('click', async () => {
   if(!confirm('Fechar o dia? O histórico será apagado.')) return;
-  await supabaseClient.from('pedidos_galp').delete().in('status', ['ENTREGUE', 'CANCELADO']);
+  await supabaseClient.from('historico_movimentos').delete().neq('id', 0);
+  carregarHistorico();
   alert("✅ Dia fechado!");
-  carregarTudo();
 });

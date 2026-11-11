@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Painel Admin — GALP Quelimane</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rajdhani:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/admin.css"/>
@@ -12,81 +12,79 @@
 </head>
 <body>
 
-<!-- ⚠️ PROTEÇÃO DE ACESSO: Se não tiver login, volta para a tela de login -->
 <script>
-  if(localStorage.getItem('galp_auth') !== 'ok') {
-    window.location.replace('login.html');
-  }
+  if(localStorage.getItem('galp_auth') !== 'ok') window.location.replace('login.html');
 </script>
 
 <header class="admin-header">
   <div class="brand-mini">⛽ GALP QUELIMANE · ADMIN</div>
-  <div class="header-actions">
-    <button id="resetBtn" class="btn-top" style="background:rgba(255,210,0,.15); color:#FFD200;">🔄 Recarregar</button>
-    <button id="logoutBtn" class="btn-top" style="background:#E30613;">Sair</button>
-  </div>
+  <button onclick="logout()" class="btn-top" style="background:#E30613;">Sair</button>
 </header>
 
-<div class="welcome-banner">
-  <span>👋</span>
-  <div>
-    <b>Bem-vindo ao Painel</b>
-    <small id="welcomeDate"></small>
-  </div>
-</div>
-
 <main class="admin-content">
-  
-  <!-- 1. GESTÃO DE TANQUES -->
+
+  <div class="welcome-banner">
+    <span>📦</span>
+    <div>
+      <b>Gestão de Stock por Combustível</b>
+      <small id="welcomeDate"></small>
+    </div>
+  </div>
+
+  <!-- 1. STOCKS INDEPENDENTES -->
   <section class="panel">
-    <h2>⛽ Gestão de Tanques (Stock)</h2>
-    <p class="hint">Reponha o combustível quando o camião chegar. Isso reativa a bomba automaticamente.</p>
-    <div class="stock-grid" id="stockContainer"></div>
+    <h2>⛽ Stock dos Combustíveis</h2>
+    <p class="hint">Cada combustível tem o seu próprio tanque.</p>
+    <div id="stockContainer" class="stock-grid"></div>
   </section>
 
-  <!-- 2. PEDIDOS PENDENTES -->
-  <section class="panel">
-    <div class="panel-head">
-      <h2>⏳ Pedidos Pendentes</h2>
-      <span class="count-badge" id="pendentesCount">0</span>
+  <!-- 2. ENTRADAS E VENDAS -->
+  <section class="panel" style="display:flex; gap:20px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:250px; background:#111; padding:20px; border-radius:12px;">
+      <h3 style="color:#00C853; margin-bottom:15px;">📥 Entrada de Combustível</h3>
+      <select id="selEntradaComb" style="width:100%; padding:12px; margin-bottom:10px; border-radius:8px; background:#000; border:1px solid #444; color:#fff;">
+        <option value="gasolina">Gasolina</option>
+        <option value="diesel">Diesel</option>
+      </select>
+      <input type="number" id="inQtdEntrada" placeholder="Litros recebidos" style="width:100%; padding:12px; margin-bottom:10px; border-radius:8px; background:#000; border:1px solid #444; color:#fff;"/>
+      <button onclick="registarEntrada()" style="width:100%; padding:12px; background:#00C853; color:#fff; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">CONFIRMAR ENTRADA</button>
     </div>
-    <div id="pedidosContainer" class="pedidos-list">
-      <p class="empty">A carregar...</p>
+
+    <div style="flex:1; min-width:250px; background:#111; padding:20px; border-radius:12px;">
+      <h3 style="color:#FFB800; margin-bottom:15px;">💵 Venda Presencial</h3>
+      <select id="selVendaComb" style="width:100%; padding:12px; margin-bottom:10px; border-radius:8px; background:#000; border:1px solid #444; color:#fff;" onchange="calcularVenda()">
+        <option value="gasolina">Gasolina</option>
+        <option value="diesel">Diesel</option>
+      </select>
+      <input type="number" id="inValorVenda" placeholder="Valor em MT" style="width:100%; padding:12px; margin-bottom:10px; border-radius:8px; background:#000; border:1px solid #444; color:#fff;" oninput="calcularVenda()"/>
+      <p style="font-size:13px; color:#aaa; margin-bottom:10px;">Litros: <b id="txtLitrosCalculados" style="color:#fff;">0 L</b></p>
+      <button onclick="registarVenda()" style="width:100%; padding:12px; background:#FFB800; color:#000; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">CONFIRMAR VENDA</button>
     </div>
   </section>
 
-  <!-- 3. EXTRATO -->
+  <!-- 3. HISTÓRICO COMPLETO -->
   <section class="panel">
     <div class="panel-head">
-      <h2>📊 Extrato de Pedidos</h2>
-      <div style="display:flex; gap:10px;">
-        <button id="btnImprimir" class="btn-top" style="background:#457B9D;">🖨️ Imprimir PDF</button>
-        <button id="btnFecharDia" class="btn-top" style="background:#FF9800; color:#000;">📅 Fechar o Dia</button>
-      </div>
+      <h2>📊 Histórico de Movimentações</h2>
+      <button id="btnFecharDia" class="btn-top" style="background:#E30613;">📅 Fechar o Dia</button>
     </div>
-    
     <div class="table-wrap">
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Data</th>
-            <th>Cliente</th>
+            <th>Data/Hora</th>
             <th>Combustível</th>
-            <th>Qtd</th>
-            <th>Estação</th>
-            <th>Total</th>
-            <th>Estado</th>
+            <th>Tipo</th>
+            <th>Qtd (L)</th>
+            <th>Stock Anterior</th>
+            <th>Stock Novo</th>
+            <th>Responsável</th>
           </tr>
         </thead>
         <tbody id="tabelaHistorico">
-          <tr><td colspan="8" class="empty">Sem registos.</td></tr>
+          <tr><td colspan="7" class="empty">Sem movimentações.</td></tr>
         </tbody>
       </table>
-    </div>
-    <div class="tabela-total-rodape">
-      <span>TOTAL DO DIA:</span>
-      <b id="totalGeral">0 MT</b>
     </div>
   </section>
 
