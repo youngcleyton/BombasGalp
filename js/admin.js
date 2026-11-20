@@ -29,7 +29,7 @@ function logout() {
 }
 
 // ==========================================
-// 1. STOCKS INDEPENDENTES
+// 1. STOCKS INDEPENDENTES (MANTIDO)
 // ============================================================
 async function carregarStock() {
   const { data } = await supabaseClient.from('stock_combustiveis').select('*').order('id');
@@ -60,13 +60,13 @@ async function carregarStock() {
   }).join('');
 }
 
-// A) ABRIR / FECHAR MANUALMENTE
+// A) ABRIR / FECHAR MANUALMENTE (MANTIDO)
 async function toggleCombustivel(comb, estado) {
   await supabaseClient.rpc('toggle_combustivel', { comb: comb, estado: estado });
   carregarStock();
 }
 
-// B) REGISTAR ENTRADA
+// B) REGISTAR ENTRADA (MANTIDO)
 async function registarEntrada() {
   const comb = $('#selEntradaComb').value;
   const qtd = Number($('#inQtdEntrada').value);
@@ -83,35 +83,84 @@ async function registarEntrada() {
   }
 }
 
-// C) REGISTAR VENDA PRESENCIAL
-let litrosParaVender = 0;
-function calcularVenda() {
-  const comb = $('#selVendaComb').value;
-  const valor = Number($('#inValorVenda').value) || 0;
-  const preco = stocks[comb]?.preco_litro || 98;
+// ==========================================
+// C) NOVA LÓGICA: VENDA PRESENCIAL (POS)
+// ==========================================
+let posCombustivelAtual = 'gasolina';
+let posValorString = ''; // Guarda o valor como string enquanto digita (ex: "1500.50")
+
+function selecionarCombustivelPOS(comb) {
+  posCombustivelAtual = comb;
   
-  litrosParaVender = valor / preco;
-  $('#txtLitrosCalculados').textContent = `${litrosParaVender.toFixed(2)} L`;
+  // Atualizar visual dos botões
+  document.querySelectorAll('.pos-fuel-btn').forEach(btn => {
+    btn.classList.remove('active');
+    if(btn.dataset.comb === comb) btn.classList.add('active');
+  });
+
+  // Recalcular litros caso já haja valor no visor
+  atualizarVisorPOS();
 }
 
-async function registarVenda() {
-  const comb = $('#selVendaComb').value;
-  const valor = Number($('#inValorVenda').value);
-  if(!valor || valor <= 0) return alert("Insira um valor em MT.");
+function digitarPOS(numero) {
+  // Evitar múltiplos pontos decimais
+  if (numero === '.' && posValorString.includes('.')) return;
+  
+  // Evitar começar com ponto
+  if (numero === '.' && posValorString === '') {
+    posValorString = '0.';
+  } else {
+    posValorString += numero;
+  }
+  
+  atualizarVisorPOS();
+}
 
-  const { data, error } = await supabaseClient.rpc('registar_venda_presencial', { comb: comb, valor_mt: valor, resp: 'Frentista' });
+function apagarPOS() {
+  posValorString = posValorString.slice(0, -1);
+  atualizarVisorPOS();
+}
 
-  if(error) alert("Erro: " + error.message);
-  else {
-    alert(`✅ Venda concluída! ${data.toFixed(2)}L de ${comb} descontados.`);
-    $('#inValorVenda').value = '';
-    $('#txtLitrosCalculados').textContent = '0 L';
+function atualizarVisorPOS() {
+  const valorNumerico = Number(posValorString) || 0;
+  const preco = stocks[posCombustivelAtual]?.preco_litro || 98; // fallback de segurança
+  
+  const litros = valorNumerico / preco;
+
+  // Formatar para o visor
+  $('#posVisorValor').textContent = valorNumerico.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $('#posVisorLitros').textContent = `${litros.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Litros`;
+}
+
+async function registarVendaPOS() {
+  const valor = Number(posValorString);
+  
+  if(!valor || valor <= 0) return alert("Insira um valor em MT válido.");
+
+  const { data, error } = await supabaseClient.rpc('registar_venda_presencial', { 
+    comb: posCombustivelAtual, 
+    valor_mt: valor, 
+    resp: 'Frentista' 
+  });
+
+  if(error) {
+    alert("Erro: " + error.message);
+  } else {
+    alert(`✅ Venda concluída! ${data.toFixed(2)}L de ${posCombustivelAtual} descontados.`);
+    
+    // Limpar POS
+    posValorString = '';
+    atualizarVisorPOS();
+    
     carregarStock();
     carregarHistorico();
   }
 }
 
-// D) HISTÓRICO
+
+// ==========================================
+// D) HISTÓRICO (MANTIDO)
+// ==========================================
 async function carregarHistorico() {
   const { data } = await supabaseClient.from('historico_movimentos').select('*').order('created_at', { ascending: false }).limit(30);
   if(!data) return;
@@ -132,7 +181,7 @@ async function carregarHistorico() {
   }).join('');
 }
 
-// E) FECHAR O DIA
+// E) FECHAR O DIA (MANTIDO)
 $('#btnFecharDia')?.addEventListener('click', async () => {
   if(!confirm('Fechar o dia? O histórico será apagado.')) return;
   await supabaseClient.from('historico_movimentos').delete().neq('id', 0);
