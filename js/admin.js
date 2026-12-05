@@ -10,7 +10,41 @@ let stocks = {};
 let posCombustivelAtual = 'gasolina';
 let posValorString = '';
 
-document.addEventListener('DOMContentLoaded', () => {
+
+// Verificar a sessão e a autorização do administrador
+async function verificarAdmin() {
+    const { data: { session }, error } =
+        await supabaseClient.auth.getSession();
+
+    if (error || !session) {
+        window.location.replace('login.html');
+        return false;
+    }
+
+    const { data: admin, error: adminError } =
+        await supabaseClient
+            .from('admin_users')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+
+    if (adminError || !admin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace('login.html');
+        return false;
+    }
+
+    return true;
+}
+
+
+document.addEventListener('DOMContentLoaded', async () => {
+
+  // Não carregar o painel sem autorização
+  const autorizado = await verificarAdmin();
+
+  if (!autorizado) return;
+
   const dataAtual = new Date();
 
   $('#welcomeDate').textContent = dataAtual.toLocaleDateString('pt-PT', {
@@ -23,7 +57,6 @@ document.addEventListener('DOMContentLoaded', () => {
   carregarStock();
   carregarHistorico();
 
-  // Actualização do stock em tempo real
   supabaseClient.channel('stock_realtime')
     .on(
       'postgres_changes',
@@ -36,26 +69,26 @@ document.addEventListener('DOMContentLoaded', () => {
     )
     .subscribe();
 
-  // Actualizar histórico periodicamente
   setInterval(() => {
     carregarHistorico();
   }, 30000);
 
-  // Botões
   $('#btnExportarPDF')?.addEventListener('click', exportarHistoricoPDF);
   $('#btnFecharDia')?.addEventListener('click', fecharDia);
 
   atualizarVisorPOS();
 });
 
+
 // =====================================================
 // 1. TERMINAR SESSÃO
 // =====================================================
 
-function logout() {
-  localStorage.removeItem('galp_auth');
-  window.location.replace('login.html');
+async function logout() {
+    await supabaseClient.auth.signOut();
+    window.location.replace('login.html');
 }
+
 
 // =====================================================
 // 2. CARREGAR STOCK

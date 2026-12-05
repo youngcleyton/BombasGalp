@@ -1,53 +1,68 @@
-/* ============================================================
-   GALP QUELIMANE — LOGIN
-   ============================================================ */
 
-const $ = s => document.querySelector(s);
+const supabaseClient = window.supabase.createClient(
+    CONFIG.supabase.url,
+    CONFIG.supabase.key
+);
 
-const Store = {
-  get(k,fb){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):fb; }catch{ return fb; } }
-};
+const loginForm = document.querySelector('#loginForm');
+const loginUser = document.querySelector('#loginUser');
+const loginPass = document.querySelector('#loginPass');
+const loginError = document.querySelector('#loginError');
 
-const SESSION_KEY = 'galp_admin_session';
+// Verificar se já existe uma sessão válida
+async function verificarSessao() {
+    const { data: { session } } =
+        await supabaseClient.auth.getSession();
 
-/* Se já tem sessão ativa → vai direto para o painel */
-if(localStorage.getItem(SESSION_KEY) === 'ok'){
-  window.location.href = 'galpadmin26.html';
-}
-
-/* Garantir config base */
-if(!localStorage.getItem('galp_config')){
-  localStorage.setItem('galp_config', JSON.stringify(CONFIG));
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const form = $('#loginForm');
-  if(!form) return;
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-
-    const user = $('#loginUser').value.trim();
-    const pass = $('#loginPass').value;
-    const cfg = Store.get('galp_config', CONFIG);
-
-    const adminUser = cfg.admin?.user || 'galp';
-    const adminPass = cfg.admin?.pass || 'quelimane2025';
-
-    console.log('🔍 Tentativa login:');
-    console.log('  user digitado:', user);
-    console.log('  user esperado:', adminUser);
-    console.log('  pass digitada:', pass);
-    console.log('  pass esperada:', adminPass);
-
-    if(user === adminUser && pass === adminPass){
-      localStorage.setItem(SESSION_KEY, 'ok');
-      console.log('✅ Login OK. Redirecionando...');
-      window.location.href = 'galpadmin26.html';
-    } else {
-      $('#loginError').textContent = '❌ Credenciais inválidas. Tenta novamente.';
-      $('#loginPass').value = '';
-      $('#loginPass').focus();
+    if (session) {
+        window.location.replace('galpadmin26.html');
     }
-  });
+}
+
+verificarSessao();
+
+// Entrar no painel
+loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    const email = loginUser.value.trim();
+    const password = loginPass.value;
+
+    loginError.textContent = '';
+
+    const botao = loginForm.querySelector('button');
+    if (botao) botao.disabled = true;
+
+    const { data, error } =
+        await supabaseClient.auth.signInWithPassword({
+            email: email,
+            password: password
+        });
+
+    if (error) {
+        loginError.textContent =
+            'E-mail ou palavra-passe incorretos.';
+        if (botao) botao.disabled = false;
+        return;
+    }
+
+    // Confirmar que o utilizador é administrador
+    const { data: admin, error: adminError } =
+        await supabaseClient
+            .from('admin_users')
+            .select('user_id')
+            .eq('user_id', data.user.id)
+            .maybeSingle();
+
+    if (adminError || !admin) {
+        await supabaseClient.auth.signOut();
+
+        loginError.textContent =
+            'Este utilizador não tem autorização de administrador.';
+
+        if (botao) botao.disabled = false;
+        return;
+    }
+
+    window.location.replace('galpadmin26.html');
 });
