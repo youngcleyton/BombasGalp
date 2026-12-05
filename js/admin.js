@@ -457,6 +457,7 @@ function identificarCombustivel(produto) {
 // 10. EXPORTAR RELATÓRIO COMPLETO EM PDF
 // =====================================================
 
+
 async function exportarHistoricoPDF() {
   const botao = $('#btnExportarPDF');
 
@@ -464,58 +465,95 @@ async function exportarHistoricoPDF() {
     botao.disabled = true;
     botao.textContent = 'A preparar PDF...';
 
-    const movimentos = await buscarTodosRegistos(
-      'historico_movimentos',
-      '*'
-    );
+    // Definir o início e o fim do dia actual
+    const inicioDia = new Date();
+    inicioDia.setHours(0, 0, 0, 0);
 
-    const pedidos = await buscarTodosRegistos(
-      'pedidos_galp',
-      'created_at,total,taxa,status'
-    );
+    const fimDia = new Date(inicioDia);
+    fimDia.setDate(fimDia.getDate() + 1);
 
-    const { data: combustiveis, error: erroStock } =
-      await supabaseClient
-        .from('stock_combustiveis')
-        .select('id,preco_litro');
+    const inicioISO = inicioDia.toISOString();
+    const fimISO = fimDia.toISOString();
+
+    // Buscar apenas movimentações do dia
+    const { data: movimentos, error: erroMov } = await supabaseClient
+      .from('historico_movimentos')
+      .select('*')
+      .gte('created_at', inicioISO)
+      .lt('created_at', fimISO)
+      .order('created_at', { ascending: false });
+
+    if (erroMov) throw erroMov;
+
+    // Buscar pedidos realizados no mesmo dia
+    const { data: pedidos, error: erroPedidos } = await supabaseClient
+      .from('pedidos_galp')
+      .select('created_at,total,taxa,status')
+      .gte('created_at', inicioISO)
+      .lt('created_at', fimISO);
+
+    if (erroPedidos) throw erroPedidos;
+
+    // Buscar preços actuais e nomes dos combustíveis
+    const { data: combustiveis, error: erroStock } = await supabaseClient
+      .from('stock_combustiveis')
+      .select('nome,preco_litro');
 
     if (erroStock) throw erroStock;
 
+    // Associar preço ao NOME do combustível
     const precos = {};
-    combustiveis.forEach(c => {
-      precos[String(c.id).toLowerCase()] = Number(c.preco_litro || 0);
+
+    (combustiveis || []).forEach(c => {
+      const nome = String(c.nome || '').trim().toLowerCase();
+      precos[nome] = Number(c.preco_litro || 0);
     });
 
-    // Calcular venda física
+    // Calcular vendas presenciais do dia
     let vendaFisica = 0;
+    let litrosFisicos = 0;
 
-    movimentos.forEach(m => {
+    (movimentos || []).forEach(m => {
       const tipo = String(m.tipo || '').toUpperCase();
+      const combustivel = String(m.combustivel || '').trim().toLowerCase();
 
-      if (tipo.includes('VENDA')) {
-        const combustivel = String(m.combustivel || '').toLowerCase();
+      // Considerar apenas vendas presenciais
+      if (tipo.includes('VENDA') && !tipo.includes('ONLINE')) {
+        const litros = Math.abs(Number(m.quantidade || 0));
         const preco = precos[combustivel] || 0;
 
-        vendaFisica += Math.abs(Number(m.quantidade || 0)) * preco;
+        if (preco > 0) {
+          vendaFisica += litros * preco;
+          litrosFisicos += litros;
+        } else {
+          console.warn('Preço não encontrado para:', combustivel);
+        }
       }
     });
 
-    // Calcular venda online: apenas pedidos entregues
+    // Calcular vendas online entregues no mesmo dia
     let vendaOnline = 0;
+    let pedidosEntregues = 0;
 
-    pedidos.forEach(p => {
+    (pedidos || []).forEach(p => {
       if (String(p.status || '').toLowerCase() === 'entregue') {
         vendaOnline += Number(p.total || 0) + Number(p.taxa || 0);
+        pedidosEntregues++;
       }
     });
 
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('landscape', 'mm', 'a4');
+    // Total do dia
+    const totalGeral = vendaFisica + vendaOnline;
 
     const mt = valor => Number(valor || 0).toLocaleString('pt-PT', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }) + ' MT';
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('landscape', 'mm', 'a4');
+
+    const dataTexto = inicioDia.toLocaleDateString('pt-PT');
 
     // Cabeçalho
     pdf.setFont('helvetica', 'bold');
@@ -523,20 +561,18 @@ async function exportarHistoricoPDF() {
     pdf.text('BOMBAS GALP QUELIMANE', 14, 16);
 
     pdf.setFontSize(11);
-    pdf.text('HISTÓRICO DE MOVIMENTAÇÕES', 14, 23);
+    pdf.text('RELATÓRIO DIÁRIO DE MOVIMENTAÇÕES', 14, 23);
 
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8);
-    pdf.text(
-      'Emitido em: ' + new Date().toLocaleString('pt-PT'),
-      14, 29
-    );
+    pdf.setFontSize(9);
+    pdf.text('Data do relatório: ' + dataTexto, 14, 29);
+    pdf.text('Emitido em: ' + new Date().toLocaleString('pt-PT'), 14, 34);
 
-    // Histórico completo
-    const linhas = movimentos.map(m => [
+    // Tabela das movimentações do dia
+    const linhas = (movimentos || []).map(m => [
       new Date(m.created_at).toLocaleString('pt-PT'),
       String(m.combustivel || '').toUpperCase(),
-      m.tipo || '',
+      String(m.tipo || '').toUpperCase(),
       Number(m.quantidade || 0).toFixed(2) + ' L',
       Number(m.stock_anterior || 0).toFixed(2) + ' L',
       Number(m.stock_posterior || 0).toFixed(2) + ' L',
@@ -544,17 +580,19 @@ async function exportarHistoricoPDF() {
     ]);
 
     pdf.autoTable({
-      startY: 34,
+      startY: 40,
       head: [[
         'DATA/HORA',
         'COMBUSTÍVEL',
-        'TIPO',
-        'QTD',
+        'MOVIMENTAÇÃO',
+        'QUANTIDADE',
         'STOCK ANTERIOR',
         'STOCK NOVO',
         'RESPONSÁVEL'
       ]],
-      body: linhas,
+      body: linhas.length ? linhas : [
+        ['Sem movimentações neste dia', '', '', '', '', '', '']
+      ],
       theme: 'grid',
       styles: {
         fontSize: 8,
@@ -567,14 +605,14 @@ async function exportarHistoricoPDF() {
       margin: { left: 10, right: 10 }
     });
 
-    // Resumo compacto no final do histórico
+    // Resumo financeiro do mesmo dia
     pdf.autoTable({
-      startY: pdf.lastAutoTable.finalY + 7,
-      head: [['RESUMO GERAL DE VENDAS', 'VALOR']],
+      startY: pdf.lastAutoTable.finalY + 8,
+      head: [['RESUMO FINANCEIRO DO DIA', 'VALOR']],
       body: [
-        ['Venda física', mt(vendaFisica)],
-        ['Venda online', mt(vendaOnline)],
-        ['TOTAL GERAL', mt(vendaFisica + vendaOnline)]
+        ['Vendas presenciais', mt(vendaFisica)],
+        ['Vendas online entregues', mt(vendaOnline)],
+        ['TOTAL GERAL DO DIA', mt(totalGeral)]
       ],
       theme: 'grid',
       styles: {
@@ -582,13 +620,17 @@ async function exportarHistoricoPDF() {
         cellPadding: 3
       },
       headStyles: {
-        fillColor: [0, 130, 70],
+        fillColor: [0, 100, 60],
         textColor: [255, 255, 255]
       },
       columnStyles: {
-        1: { halign: 'right', fontStyle: 'bold' }
+        1: {
+          halign: 'right',
+          fontStyle: 'bold'
+        }
       },
-      margin: { left: 10, right: 10 }
+      margin: { left: 10, right: 10 },
+      tableWidth: 110
     });
 
     // Rodapé
@@ -604,12 +646,19 @@ async function exportarHistoricoPDF() {
       );
     }
 
-    pdf.save(`Relatorio_GALP_${new Date().toISOString().slice(0, 10)}.pdf`);
+    const nomeFicheiro = `Relatorio_GALP_${inicioDia.getFullYear()}-${String(inicioDia.getMonth() + 1).padStart(2, '0')}-${String(inicioDia.getDate()).padStart(2, '0')}.pdf`;
 
-    alert('PDF exportado com sucesso!');
+    pdf.save(nomeFicheiro);
+
+    alert(
+      'Relatório diário exportado com sucesso!\n\n' +
+      'Movimentações: ' + (movimentos || []).length +
+      '\nPedidos online entregues: ' + pedidosEntregues +
+      '\nTotal do dia: ' + mt(totalGeral)
+    );
 
   } catch (erro) {
-    console.error(erro);
+    console.error('Erro ao gerar relatório:', erro);
     alert('Erro ao gerar PDF: ' + erro.message);
 
   } finally {
@@ -617,3 +666,4 @@ async function exportarHistoricoPDF() {
     botao.textContent = '📄 Exportar PDF';
   }
 }
+
