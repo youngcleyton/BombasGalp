@@ -1,60 +1,217 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Login — GALP Admin</title>
+
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rajdhani:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/admin.css"/>
+
 <style>
-  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--fundo); }
-  .login-box { background: var(--card); padding: 40px 30px; border-radius: 20px; width: 100%; max-width: 400px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; }
-  .login-logo { font-size: 50px; margin-bottom: 10px; filter: drop-shadow(0 0 15px var(--laranja)); }
-  .login-box h1 { font-family: 'Rajdhani'; font-size: 26px; color: var(--dourado); margin-bottom: 5px; }
-  .login-box p { color: #888; font-size: 13px; margin-bottom: 25px; }
-  .login-input { width: 100%; padding: 15px; border-radius: 12px; background: #000; border: 1px solid #333; color: #fff; margin-bottom: 15px; outline: none; font-size: 15px; transition: 0.2s; }
-  .login-input:focus { border-color: var(--laranja); }
-  .btn-login { width: 100%; padding: 15px; border-radius: 12px; background: var(--laranja); color: #fff; border: none; font-size: 16px; font-weight: 800; cursor: pointer; transition: 0.2s; margin-top: 10px; }
-  .btn-login:hover { background: var(--dourado); color: #000; }
-  .erro { color: #E30613; font-size: 13px; margin-top: 15px; font-weight: 700; }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--fundo);
+  }
+
+  .login-box {
+    background: var(--card);
+    padding: 40px 30px;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 400px;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    text-align: center;
+  }
+
+  .login-logo {
+    font-size: 50px;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 0 15px var(--laranja));
+  }
+
+  .login-box h1 {
+    font-family: 'Rajdhani';
+    font-size: 26px;
+    color: var(--dourado);
+    margin-bottom: 5px;
+  }
+
+  .login-box p {
+    color: #888;
+    font-size: 13px;
+    margin-bottom: 25px;
+  }
+
+  .login-input {
+    width: 100%;
+    padding: 15px;
+    border-radius: 12px;
+    background: #000;
+    border: 1px solid #333;
+    color: #fff;
+    margin-bottom: 15px;
+    outline: none;
+    font-size: 15px;
+    transition: 0.2s;
+    box-sizing: border-box;
+  }
+
+  .login-input:focus {
+    border-color: var(--laranja);
+  }
+
+  .btn-login {
+    width: 100%;
+    padding: 15px;
+    border-radius: 12px;
+    background: var(--laranja);
+    color: #fff;
+    border: none;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.2s;
+    margin-top: 10px;
+  }
+
+  .btn-login:hover {
+    background: var(--dourado);
+    color: #000;
+  }
+
+  .btn-login:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .erro {
+    color: #E30613;
+    font-size: 13px;
+    margin-top: 15px;
+    font-weight: 700;
+  }
 </style>
 </head>
+
 <body>
 
 <div class="login-box">
   <div class="login-logo">⛽</div>
+
   <h1>GALP ADMIN</h1>
   <p>Acesso restrito à gestão</p>
 
   <form id="loginForm">
-    <input type="password" id="senhaAdmin" class="login-input" placeholder="Digite a palavra-passe" autocomplete="off"/>
-    <button type="submit" class="btn-login">ENTRAR NO SISTEMA</button>
+
+    <input
+      type="email"
+      id="emailAdmin"
+      class="login-input"
+      placeholder="Digite o email"
+      autocomplete="username"
+      required
+    />
+
+    <input
+      type="password"
+      id="senhaAdmin"
+      class="login-input"
+      placeholder="Digite a palavra-passe"
+      autocomplete="current-password"
+      required
+    />
+
+    <button type="submit" class="btn-login" id="btnEntrar">
+      ENTRAR NO SISTEMA
+    </button>
+
     <div class="erro" id="msgErro"></div>
+
   </form>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/config.js"></script>
+
 <script>
-  // Se já estiver logado, vai direto para o admin
-  if(localStorage.getItem('galp_auth') === 'ok') {
-    window.location.href = 'galpadmin2026.html';
+const supabaseClient = window.supabase.createClient(
+  CONFIG.supabase.url,
+  CONFIG.supabase.key
+);
+
+const form = document.getElementById('loginForm');
+const msgErro = document.getElementById('msgErro');
+const btnEntrar = document.getElementById('btnEntrar');
+
+// Verificar se já existe uma sessão de administrador
+async function verificarSessao() {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+
+  if (!session) return;
+
+  const { data: admin } = await supabaseClient
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', session.user.id)
+    .maybeSingle();
+
+  if (admin) {
+    window.location.replace('galpadmin2026.html');
+  } else {
+    await supabaseClient.auth.signOut();
   }
+}
 
-  document.getElementById('loginForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const senha = document.getElementById('senhaAdmin').value;
-    
-    // ⚠️ SENHA DO ADMIN: podes mudar aqui (ex: "galp2026")
-    const SENHA_CORRETA = "galp2026"; 
+verificarSessao();
 
-    if(senha === SENHA_CORRETA) {
-      localStorage.setItem('galp_auth', 'ok');
-      window.location.href = 'galpadmin2026.html';
-    } else {
-      document.getElementById('msgErro').textContent = "Palavra-passe incorreta. Tente novamente.";
-      document.getElementById('senhaAdmin').value = '';
+// Entrar com email e palavra-passe
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const email = document.getElementById('emailAdmin').value.trim();
+  const password = document.getElementById('senhaAdmin').value;
+
+  msgErro.textContent = '';
+  btnEntrar.disabled = true;
+  btnEntrar.textContent = 'A VERIFICAR...';
+
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: email,
+      password: password
+    });
+
+    if (error) throw error;
+
+    // Confirmar se o utilizador é administrador
+    const { data: admin, error: adminError } = await supabaseClient
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', data.user.id)
+      .maybeSingle();
+
+    if (adminError || !admin) {
+      await supabaseClient.auth.signOut();
+      throw new Error('Este utilizador não tem autorização de administrador.');
     }
-  });
+
+    window.location.replace('galpadmin2026.html');
+
+  } catch (error) {
+    msgErro.textContent = error.message || 'Erro ao iniciar sessão.';
+    document.getElementById('senhaAdmin').value = '';
+  } finally {
+    btnEntrar.disabled = false;
+    btnEntrar.textContent = 'ENTRAR NO SISTEMA';
+  }
+});
 </script>
+
 </body>
 </html>
